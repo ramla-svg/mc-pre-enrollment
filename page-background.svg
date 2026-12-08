@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1440 2200" preserveAspectRatio="none">
+<defs>
+ <linearGradient id="mint" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#489d5c" stop-opacity=".17"/><stop offset="1" stop-color="#97c87d" stop-opacity=".02"/></linearGradient>
+ <linearGradient id="gold" x1="0" x2="1"><stop stop-color="#b58a00" stop-opacity=".12"/><stop offset=".52" stop-color="#e8c54d" stop-opacity=".38"/><stop offset="1" stop-color="#e8c54d" stop-opacity=".04"/></linearGradient>
+ <pattern id="grid" width="22" height="22" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#20673c" opacity=".11"/></pattern>
+</defs>
+<path fill="url(#mint)" d="M0 0h460C230 145 273 279 130 414 21 520 26 665 0 758Zm1440 731c-156 112-138 257-335 400s-184 271-58 408c111 119 121 208-91 305 219-25 381-97 484-238Z"/>
+<path fill="url(#grid)" d="M0 0h235C120 212 213 239 0 470Zm1440 1078c-217 56-264 154-300 284 137-57 212-51 300 22Z"/>
+<path d="M-60 683C53 420 332 393 239 211 201 136 237 52 406-6M1538 1128c-185-116-320-2-407 162-79 148-215 161-251 297M-73 2193c232-128 396-72 567-156 90-45 111-115 81-171" fill="none" stroke="url(#gold)" stroke-width="2.5"/>
+<path d="M-50 2200c263-190 589-109 793-272-193 209-427 161-534 272Zm1490 0h-493c224-81 272-202 493-281Z" fill="url(#mint)"/>
+</svg>
