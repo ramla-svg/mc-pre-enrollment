@@ -33,3 +33,29 @@
 .intake-consent{display:flex;align-items:flex-start;gap:.6rem;font-size:.89rem;line-height:1.5;margin:8px 0 14px}.intake-consent input{accent-color:#006631;flex:none;margin:.23em 0 0}.intake-trap{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.form-status{color:#03391e;font-size:.9rem;font-weight:650}.form-status:empty{display:none}#receipt-ref{overflow-wrap:anywhere;font-size:.88em}
 
 .contact-list span{overflow-wrap:anywhere}.contact-list a:hover{text-decoration:underline}
+/* Match the existing cards for programs without photography. */
+.program-art--illustration {background:radial-gradient(ellipse at 20% 78%,#178456,transparent 68%),linear-gradient(135deg,#052e20,#154b37)}
+.program-art img.program-ribbon:first-child {inset:auto auto 0 -30%;width:190%;height:40%;object-fit:contain}
+.program-art--illustration .program-icon {top:calc(50% - .9em);right:29%;font-size:clamp(33px,5vw,57px)}
+.program-copy .majors {font-size:13px;line-height:1.36}
+.course-status {display:inline-block;padding:.24em .6em;border-radius:999px;background:#fff1c8;color:#67490a;font-weight:700}
+
+/* Admissions and financial aid: scan-friendly, separate from the intake form. */
+.admission-checklists {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+.admission-checklist {background:#f6fbf7;border:1px solid #d1e5d6;border-radius:12px;padding:clamp(13px,2.1vw,20px)}
+.admission-checklist h3 {margin:0 0 .68em;color:#104c31;font-size:clamp(17px,1.58vw,21px);font-weight:800}
+.document-checks,.aid-list {list-style:none;padding:0;margin:0;display:grid;gap:8px}
+.document-checks li,.aid-list li {font-size:.925rem;line-height:1.42;display:grid;grid-template-columns:17px minmax(0,1fr);align-items:start;gap:6px;overflow-wrap:anywhere}
+.document-checks li::before {content:"✓";color:#167348;font-weight:800}
+.admission-actions {display:flex;align-items:center;gap:12px 19px;flex-wrap:wrap;margin-top:15px}
+.admission-actions .button {min-height:42px;padding-inline:15px}
+.aid-jump {color:#104c31;font-size:.925rem;font-weight:750;text-underline-offset:.19em}
+.financial-aid {margin-top:14px;scroll-margin-top:calc(var(--nav-height, 70px) + 15px)}
+.aid-list {grid-template-columns:repeat(2,minmax(0,1fr));gap:8px 13px}
+.aid-list li {padding:9px 10px;background:#fbfaf4;border:1px solid #eee3bf;border-radius:8px;grid-template-columns:12px minmax(0,1fr)}
+.aid-list li::before {content:"•";font-size:1.05rem;color:#79570d;line-height:1.25}
+.aid-note {margin:13px 0 0;color:#385247;font-size:.875rem;line-height:1.43}
+@media (max-width:620px) {
+  .admission-checklists,.aid-list {grid-template-columns:1fr}
+  .financial-aid {margin-top:11px}
+}
