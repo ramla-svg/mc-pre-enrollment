@@ -6,6 +6,7 @@ const setMessage=(text)=>{status.textContent=text;};
 let pending=false, recordId='', lastPayload='';
 function openState(open){
   fields.disabled=!open;
+  fields.classList.toggle('launch-disabled', !open);
   gate.textContent=open?'Online pre-enrollment is open. Bring your original documents when you visit the Registrar.':'Online form unavailable right now. Please try later or contact Masbate Colleges.';
 }
 async function refreshAvailability(){
@@ -35,6 +36,7 @@ f.addEventListener('submit',async(e)=>{
     const a=await r.json();
     if(r.ok&&a.ok===true&&typeof a.reference==='string'&&/^MC-[A-F0-9]{32}$/.test(a.reference)){
       $i('receipt-ref').textContent=a.reference;
+      $i('receipt-summary').textContent=`You applied as ${data.type} for ${data.program}. Keep this page or your reference.`;
       pending=false;f.reset();f.hidden=true;setMessage('');
       $i('receipt').hidden=false;
       $i('receipt-title').focus();
