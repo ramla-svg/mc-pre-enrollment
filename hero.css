@@ -1,0 +1,61 @@
+/* Hero v2 — remove campus building picture; video sits right of the Start online text.
+   External stylesheet (CSP allows 'self'), no inline styles/scripts needed. */
+
+/* 1) Remove the campus.webp building from the hero backdrop and its :before layer */
+.view.home .backdrop{
+  background-image:
+    linear-gradient(90deg,#004126 0%,#00472ace 26%,#00552ae6 34%,#00422200 62%),
+    linear-gradient(110deg,#0d73b0,#64b7eb) !important;
+  background-size:cover,cover !important;
+  background-position:center,center !important;
+}
+.view.home .backdrop:before{
+  background:none !important;
+  background-image:none !important;
+}
+.view.home .backdrop:after{
+  background:linear-gradient(90deg,#004126 0%,#004629 36%,#004b2ebe 43%,#00432600 64%) !important;
+}
+
+/* 2) Hero layout: text left, video right (normal in-flow, not floating) */
+.home-split{
+  display:flex;
+  align-items:center;
+  gap:clamp(22px,4vw,64px);
+  width:100%;
+  max-width:1340px;
+  margin:0 auto;
+  padding:0 clamp(18px,6%,64px);
+  position:relative;
+  z-index:1;
+}
+.home-copy{
+  flex:1 1 auto;
+  min-width:0;
+  margin-left:0 !important;
+  max-width:min(64%,900px) !important;
+}
+.home-media{
+  flex:0 0 auto;
+  width:min(40%,460px);
+  margin-left:auto;
+}
+.home-media video{
+  width:100%;
+  height:auto;
+  aspect-ratio:16/9;
+  object-fit:cover;
+  display:block;
+  border-radius:18px;
+  border:1px solid rgba(255,255,255,.28);
+  box-sizing:border-box;
+  background:#000;
+  box-shadow:0 30px 60px -30px rgba(0,0,0,.85);
+}
+
+/* 3) Mobile: stack text above video */
+@media (max-width:900px){
+  .home-split{flex-direction:column;align-items:stretch;gap:20px;padding:0 18px}
+  .home-copy{max-width:none !important;margin-left:0 !important}
+  .home-media{width:min(84vw,420px);margin:0 auto}
+}
