@@ -1,5 +1,5 @@
 'use strict';
-const ENDPOINT='https://script.google.com/macros/s/AKfycbymgthbLKsrzWFh0QepKATL23lhaGF-uEZrCMopJTIfAirLibxo5-IxSKioYJSgZpo9/exec';
+const ENDPOINT='https://script.google.com/macros/s/AKfycby3gZjos9FZb9WE6u7FWR8EHiibBFE3I5_D7hj5nekGRZa20mtcCOA1P43y1OCdCtaTRQ/exec';
 const $i=(id)=>document.getElementById(id);
 const f=$i('intake'), fields=$i('live-fields'), btn=$i('submit'), status=$i('form-status'), gate=$i('intake-state');
 const setMessage=(text)=>{status.textContent=text;};
