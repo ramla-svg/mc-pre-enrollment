@@ -28,6 +28,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg>
           <span>Dashboard</span>
         </button>
+        <button class="nav-item" id="sisNav" data-view="sis" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M2 9l10-5 10 5-10 5zM6 11v6q6 4 12 0v-6M22 9v7"/></svg>SIS Admissions</button>
         <button class="nav-item" data-view="settings">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></svg>
           <span>Settings</span>
@@ -87,6 +88,10 @@
       </section>
 
       <!-- Settings -->
+      <section class="view" id="view-sis" hidden>
+        <div class="page-head"><h1>SIS Admissions</h1><p id="sisMessage" role="status"></p></div>
+        <div class="table-card" id="sisContent"></div>
+      </section>
       <section class="view" id="view-settings" hidden>
         <div class="page-head"><h1>Settings</h1><p>Preferences for the staff CRM.</p></div>
         <div class="table-card" style="padding:20px">
@@ -126,7 +131,7 @@
 
 <div id="detailPanel"><div class="drawer"><div id="detail"></div></div></div>
 <section id="print"></section><div id="toast" class="toast"></div>
-<script src="config.js?v=roles4"></script>
-<script src="crm.js?v=roles4"></script>
+<script src="config.js?v=admissions1"></script>
+<script src="crm.js?v=admissions1"></script>
 </body></html>
 
