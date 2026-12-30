@@ -1,0 +1,76 @@
+/* Pre-Enrollment CRM — Google Apps Script (web app) that reads/writes the Sheet.
+   Deploy: Extensions > Apps Script (from the Sheet), paste this, set SHEET_ID + CLIENT_ID,
+   then Deploy > New deployment > Web app > Execute as: ME > Who has access: Anyone.
+   The doGet/doPost verify a Google ID token (staff sign-in) before returning/writing data.
+
+   Sheet columns (row 1 headers, order used below):
+   A ID | B First Name | C Last Name | D Mobile | E Applicant Type | F Program |
+   G Status | H Date Submitted | I Notes | J Updated At | K Updated By
+*/
+
+const SHEET_ID = "1QnDT2loz7kUlvlfy_o5oDn8-yehchYd6nV_ft0mbxzs";
+const CLIENT_ID = "790531737479-aphv7dj4q6d46bs4ri41qlg0cfms1iej.apps.googleusercontent.com"; // must match the CRM's Google OAuth client
+const HEADERS = ["ID","First Name","Last Name","Mobile","Applicant Type","Program","Status","Date Submitted","Notes","Updated At","Updated By"];
+
+function ss_(){ return SpreadsheetApp.openById(SHEET_ID); }
+function sheet_(){ return ss_.getSheets()[0]; }
+
+function verifyToken(idToken){
+  if(!idToken) return null;
+  try{
+    const r = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken));
+    const p = JSON.parse(r.getContentText());
+    if(p.aud !== CLIENT_ID) return null;
+    if(!p.email) return null;
+    return p.email; // verified staff email
+  }catch(e){ return null; }
+}
+
+function doGet(e){
+  const email = verifyToken(e.parameter.token);
+  if(!email) return json_({error:"unauthorized"});
+  try{
+    const sh = sheet_();
+    const values = sh.getDataRange().getValues();
+    if(values.length < 2) return json_({rows:[]});
+    const head = values[0].map(h=>String(h).trim());
+    const rows = [];
+    for(let i=1;i<values.length;i++){
+      const r = values[i]; if(!r || r.every(v=>v===""||v==null)) continue;
+      const o = {};
+      head.forEach((h,idx)=>{ o[h] = r[idx]; });
+      rows.push(o);
+    }
+    return json_({rows:rows, email:email});
+  }catch(err){ return json_({error:String(err)}); }
+}
+
+function doPost(e){
+  const email = verifyToken(JSON.parse(e.postData.contents).token);
+  if(!email) return json_({error:"unauthorized"});
+  let data; try{ data = JSON.parse(e.postData.contents); }catch(err){ return json_({error:"bad json"}); }
+  try{
+    const sh = sheet_();
+    const values = sh.getDataRange().getValues();
+    const head = values[0].map(h=>String(h).trim());
+    const idx = head.indexOf("ID");
+    const statusIdx = head.indexOf("Status");
+    const notesIdx = head.indexOf("Notes");
+    const updatedIdx = head.indexOf("Updated At");
+    const byIdx = head.indexOf("Updated By");
+    for(let i=1;i<values.length;i++){
+      if(String(values[i][idx]) === String(data.id)){
+        if(statusIdx>-1) sh.getRange(i+1, statusIdx+1).setValue(data.status);
+        if(notesIdx>-1) sh.getRange(i+1, notesIdx+1).setValue(data.notes||"");
+        if(updatedIdx>-1) sh.getRange(i+1, updatedIdx+1).setValue(new Date());
+        if(byIdx>-1) sh.getRange(i+1, byIdx+1).setValue(email);
+        break;
+      }
+    }
+    return json_({ok:true});
+  }catch(err){ return json_({error:String(err)}); }
+}
+
+function json_(o){
+  return ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+}
