@@ -13,7 +13,7 @@ const CLIENT_ID = "790531737479-aphv7dj4q6d46bs4ri41qlg0cfms1iej.apps.googleuser
 const HEADERS = ["ID","First Name","Last Name","Mobile","Applicant Type","Program","Status","Date Submitted","Notes","Updated At","Updated By"];
 
 function ss_(){ return SpreadsheetApp.openById(SHEET_ID); }
-function sheet_(){ return ss_.getSheets()[0]; }
+function sheet_(){ return ss_.getSheetByName("Website Pre-Enrollment") || ss_.getSheets()[0]; }
 
 function verifyToken(idToken){
   if(!idToken) return null;
