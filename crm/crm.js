@@ -84,10 +84,10 @@
   }
   function closeDetail(){ $("#detailPanel").classList.remove("show"); current=null; }
   function setView(v){
-    currentView=v;
+    if(v==="staff"){if(role!=="System Admin")return;staffList()} currentView=v;
     document.querySelectorAll(".nav-item").forEach(n=>n.classList.toggle("active", n.dataset.view===v));
     document.querySelectorAll(".view").forEach(s=>{ s.hidden = (s.id!=="view-"+v); });
-    const names={dashboard:"Dashboard",settings:"Settings"};
+    const names={dashboard:"Dashboard",settings:"Settings",staff:"Staff Management"};
     const cr=$("#crumbs"); if(cr) cr.innerHTML="Masbate Colleges <b>/</b> "+names[v];
     if(v==="dashboard") page=1;
     renderActive();
@@ -134,97 +134,116 @@
     $("#refreshBtn").addEventListener("click",loadData);
   }
   const states=["New","Under Review","Approved","Denied","Enrolled","Archived"];
-  const base="https://sheets.googleapis.com/v4/spreadsheets/"+cfg.SHEET_ID;
-  const historyName="CRM History", fields=["Reference","Status","Notes","Updated At","Updated By","Change ID"];
-  const range=name=>encodeURIComponent("'"+name+"'!A:F");
   const ph=new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"});
   const date=v=>v&&!isNaN(Date.parse(v))?ph.format(new Date(v)):String(v||"");
   let edit=false,email="",session=0,busy=false,timer;
   function disconnect(msg){
+    clearInterval(poll);role="";$("#accounts").textContent=$("#owner").textContent=$("#staffMsg").textContent="";$("#gmail").value="";
     session++;clearTimeout(timer);busy=false;token=email="";rows=[];closeDetail();
     for(const s of ["#rows","#detail","#print","#miniAnalytics",".avatar",".uinfo strong",".uinfo small"])$(s).textContent="";
     $("#filterProgram").options.length=1;$("#search").value="";
     $("#app").hidden=true;$("#login").hidden=false;$("#notice").textContent=msg;
-    $("#connect").disabled=$("#reader").disabled=$("#refreshBtn").disabled=false;
+    $("#connect").disabled=$("#refreshBtn").disabled=false;
   }
-  async function request(path,body){
+  let role="",poll;
+  async function call(action,extra={}){
     const seq=session;
-    let res,data;
+    let data;
     try{
-      res=await fetch(path==="profile"?"https://openidconnect.googleapis.com/v1/userinfo":base+path,{
-        headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},
-        method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",signal:AbortSignal.timeout(20000)});
-      data=await res.json();
-    }catch{throw Error("Google did not respond. Refresh to check the latest data.")}
+      const response=await fetch(cfg.API_URL,{method:"POST",credentials:"omit",cache:"no-store",
+        body:JSON.stringify({action,token,...extra}),signal:AbortSignal.timeout(30000)});
+      data=await response.json();
+    }catch{throw Error("CRM server unavailable. Check your connection and deployment.")}
     if(seq!==session)throw Error("Session ended.");
-    if(!res.ok||data.error)throw Error(res.status===403?"Check spreadsheet permissions and Google Sheets API access.":"Google request failed ("+res.status+"). Reconnect.");
+    if(data.error){
+      if(/access denied|session expired|access changed/i.test(data.error))disconnect(data.error);
+      throw Error(data.error);
+    }
     return data;
   }
-  async function history(){
-    const meta=await request("?fields=sheets(properties(title))");
-    if(!meta.sheets.some(s=>s.properties.title===historyName))return null;
-    const [header,...events]=(await request("/values/"+range(historyName))).values||[];
-    if(!header||fields.some((f,i)=>header[i]!==f))throw Error("CRM History headers differ. Check the tracker.");
-    const latest=new Map();
-    for(const event of events){
-      if(!event.some(Boolean))continue;
-      if(!event[0]||!states.includes(event[1]))throw Error("Invalid reference or status in CRM History.");
-      latest.set(event[0],event);
-    }
-    return latest;
+  async function staffList(change){
+    const seq=session;
+    try{
+      $("#staffMsg").textContent="Checking access…";
+      const result=await call(change?"assign":"staff",change);
+      if(seq!==session)return;
+      $("#accounts").textContent="";
+      for(const member of result.staff){
+        const tr=document.createElement("tr");
+        tr.innerHTML="<td>"+esc(member.email)+"</td><td><select class='sel' aria-label='Role'><option>Viewer</option><option>Registrar</option></select></td><td>"+esc(date(member.last)||"Never")+"</td><td><button class='btn'>"+(member.active?"Revoke":"Reactivate")+"</button></td>";
+        const select=tr.querySelector("select");select.value=member.role;
+        function update(active){
+          if(confirm((active?"Allow "+select.value+" access for ":"Revoke access for ")+member.email+"?"))
+            staffList({email:member.email,role:select.value,active});
+          else select.value=member.role;
+        }
+        select.disabled=!member.active;select.onchange=()=>update(true);
+        tr.querySelector("button").onclick=()=>update(!member.active);
+        $("#accounts").appendChild(tr);
+      }
+      $("#staffMsg").textContent=change?"Access updated.":"";
+      if(change)$("#gmail").value="";
+    }catch(e){if(seq===session)$("#staffMsg").textContent=e.message}
   }
-  function apply(r,event=[]){
-    return {...r,status:event[1]||"New",notes:event[2]||"",updated:date(event[3]),by:event[4]||"",version:JSON.stringify(event)};
+  function bindStaff(){
+    $("#grant").onsubmit=e=>{
+      e.preventDefault();
+      const email=$("#gmail").value.trim().toLowerCase(),role=$("#role").value;
+      if(confirm("Grant "+role+" access to "+email+"?"))staffList({email,role,active:true});
+    };
   }
-  function synced(){
-    $("#sync").textContent=(edit?"Staff mode":"View only")+" · Synced "+date(new Date().toISOString())+" PHT · Refresh for updates";
-  }
-  async function loadData(){
-    if(busy||current)return;
+  async function loadData(exporting=false){
+    if(busy||current)return false;
     const seq=session;busy=true;$("#refreshBtn").disabled=true;
     try{
-      const [source,events]=await Promise.all([request("/values/"+encodeURIComponent("'Website Pre-enrollment'!A:I")),history()]);
-      if(seq!==session)return;
-      const [head,...body]=source.values||[];
-      const names=["Reference","First Name","Last Name","Mobile Number","Applicant Type","Preferred Program","Timestamp"];
-      if(!head||names.some(n=>!head.includes(n)))throw Error("Tracker headers missing.");
-      const indexes=names.map(n=>head.indexOf(n));
-      const next=body.filter(r=>r.some(Boolean)).map(r=>{
-        const [id,first,last,mobile,type,program,time]=indexes.map(i=>String(r[i]??""));
-        return apply({id,first,last,mobile,type,program,date:date(time)},events?.get(id));
-      });
-      if(next.some(r=>!r.id)||new Set(next.map(r=>r.id)).size!==next.length)throw Error("Missing or duplicate reference.");
-      rows=next;const old=$("#filterProgram").value;$("#filterProgram").options.length=1;fillPrograms();
+      const data=await call(exporting===true?"export":"list");
+      if(seq!==session)return false;
+      rows=data.rows.map(r=>({...r,date:date(r.time),updated:date(r.updated)}));
+      const old=$("#filterProgram").value;$("#filterProgram").options.length=1;fillPrograms();
       $("#filterProgram").value=rows.some(r=>r.program===old)?old:"";
-      setView("dashboard");synced();$("#login").hidden=true;$("#app").hidden=false;
-    }catch(e){if(seq===session)disconnect(e.message)}
+      setView("dashboard");$("#login").hidden=true;$("#app").hidden=false;
+      $("#sync").textContent=role+" · Synced "+date(new Date().toISOString())+" PHT";
+      return true;
+    }catch(e){if(seq===session)disconnect(e.message);return false}
     finally{if(seq===session){busy=false;$("#refreshBtn").disabled=false}}
   }
+  async function exportRows(pdf){if(edit&&await loadData(true))report(pdf)}
   async function save(){
     if(!edit||busy||!current)return;
-    const seq=session,r=current,status=$("#statusEdit").value,notes=$("#notes").value;
-    if(!states.includes(status)||notes.length>3000)return;
-    if(status===r.status&&notes===r.notes){$("#saveInfo").textContent="No changes.";return}
-    busy=true;$("#save").disabled=true;$("#saveInfo").textContent="Checking tracker…";
+    const seq=session,{id,version}=current;
+    busy=true;$("#save").disabled=true;
     try{
-      const events=await history();
-      if(seq!==session)return;
-      if(JSON.stringify(events?.get(r.id)||[])!==r.version)throw Error("Another change was recorded. Close and refresh before editing.");
-      const event=[r.id,status,notes,new Date().toISOString(),email,crypto.randomUUID()];
-      if(!events){
-        const sheetId=crypto.getRandomValues(new Uint32Array(1))[0]>>>1;
-        await request(":batchUpdate",{requests:[
-          {addSheet:{properties:{sheetId,title:historyName,gridProperties:{frozenRowCount:1,columnCount:6}}}},
-          {updateCells:{start:{sheetId,rowIndex:0,columnIndex:0},rows:[fields,event].map(row=>({values:row.map(stringValue=>({userEnteredValue:{stringValue}}))})),fields:"userEnteredValue"}}
-        ]});
-      }else await request("/values/"+range(historyName)+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{values:[event]});
-      if(seq!==session)return;
-      const check=(await history())?.get(r.id);
-      if(seq!==session)return;
-      if(!check||event.some((v,i)=>check[i]!==v))throw Error("Latest change differs. Close and refresh.");
-      Object.assign(r,apply(r,check));closeDetail();renderTable();toast("Saved and verified in Google Sheets.");
-    }catch(e){if(seq===session)$("#saveInfo").textContent="Save unconfirmed. "+e.message}
+      const result=await call("save",{id,version,status:$("#statusEdit").value,notes:$("#notes").value});
+      if(seq!==session||!result.ok)return;
+      closeDetail();busy=false;if(await loadData())toast("Saved and verified in Google Sheets.");
+    }catch(e){if(seq===session)$("#saveInfo").textContent=e.message}
     finally{if(seq===session){busy=false;if($("#save"))$("#save").disabled=false}}
+  }
+  function connect(){
+    if(!cfg.API_URL){disconnect("Staff backend is not configured.");return}
+    const seq=++session;
+    $("#connect").disabled=true;$("#notice").textContent="Waiting for Google…";
+    timer=setTimeout(()=>disconnect("Sign-in timed out."),120000);
+    try{
+      google.accounts.oauth2.initCodeClient({client_id:cfg.CLIENT_ID,scope:"openid email profile",include_granted_scopes:false,ux_mode:"popup",
+        error_callback:()=>{if(seq===session)disconnect("Sign-in closed or blocked.")},
+        callback:async result=>{
+          if(seq!==session)return;
+          try{
+            if(!result.code)throw Error("Google sign-in was declined.");
+            const user=await call("login",{code:result.code});
+            if(seq!==session)return;
+            clearTimeout(timer);timer=setTimeout(()=>disconnect("Session expired."),1800000);
+            token=user.token;email=user.email;role=user.role;edit=["System Admin","Registrar"].includes(role);
+            $("#manage").hidden=role!=="System Admin";
+            $("#owner").textContent=email+" · Sole System Admin";
+            $("#exportBtn").hidden=$("#pdf").hidden=!edit;
+            $(".uinfo strong").textContent=user.name;$(".uinfo small").textContent=email+" · "+role;
+            $(".avatar").textContent=user.name.slice(0,2).toUpperCase();
+            if(await loadData())poll=setInterval(()=>call("check").catch(e=>{if(seq===session)disconnect(e.message)}),60000);
+          }catch(e){if(seq===session)disconnect(e.message)}
+        }}).requestCode();
+    }catch{disconnect("Google sign-in unavailable. Try again.")}
   }
   function report(pdf){
     const data=[["Reference","Applicant","Program","Type","Mobile","Submitted (PHT)","Status"],...filtered().map(r=>[r.id,r.first+" "+r.last,r.program,r.type,r.mobile,r.date,r.status])];
@@ -236,37 +255,14 @@
     const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+data.map(row=>row.map(field).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
     a.download="MC-Pre-Enrollment.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
   }
-  function connect(write){
-    const seq=++session;edit=write;
-    $("#connect").disabled=$("#reader").disabled=true;$("#notice").textContent="Waiting for Google…";
-    timer=setTimeout(()=>disconnect("Sign-in timed out."),120000);
-    try{
-      const scope="https://www.googleapis.com/auth/spreadsheets"+(edit?"":".readonly");
-      google.accounts.oauth2.initTokenClient({client_id:cfg.CLIENT_ID,scope:"openid email profile "+scope,include_granted_scopes:false,
-        error_callback:()=>{if(seq===session)disconnect("Sign-in closed or blocked.")},
-        callback:async r=>{
-          if(seq!==session)return;
-          clearTimeout(timer);
-          if(!r.access_token||r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,scope))return disconnect("Access declined. Try View only.");
-          token=r.access_token;timer=setTimeout(()=>disconnect("Session expired. Reconnect."),Math.max(1,(Number(r.expires_in)||3600)-30)*1000);
-          try{
-            const user=await request("profile");if(seq!==session)return;
-            if(!user.email||!user.email_verified)throw Error("Allow access to your verified Google email.");
-            email=user.email;$(".uinfo strong").textContent=user.name||email;$(".uinfo small").textContent=email;
-            $(".avatar").textContent=(user.name||email).split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase();
-            $("#notice").textContent="Reading tracker…";await loadData();
-          }catch(e){if(seq===session)disconnect(e.message)}
-        }}).requestAccessToken();
-    }catch{disconnect("Google sign-in unavailable. Try again.")}
-  }
   document.addEventListener("DOMContentLoaded",()=>{
     bind();disconnect("");PAGE_SIZE=Number(localStorage.getItem("crm_pageSize"))||8;
     $("#setPageSize").value=String(PAGE_SIZE);
     $("#filterStatus").value=$("#setDefaultStatus").value=localStorage.getItem("crm_defaultStatus")||"";
-    $("#connect").onclick=()=>connect(true);$("#reader").onclick=()=>connect(false);
-    $("#disconnect").onclick=()=>disconnect("Disconnected.");
+    $("#connect").onclick=connect; bindStaff();
+    $("#disconnect").onclick=()=>{call("logout").catch(()=>{});disconnect("Disconnected.")};
     $("#miniAnalytics").onclick=e=>{const b=e.target.closest("[data-filter]");if(b){$("#filterStatus").value=b.dataset.filter;page=1;renderTable()}};
-    $("#exportBtn").onclick=()=>report(false);$("#pdf").onclick=()=>report(true);
+    $("#exportBtn").onclick=()=>exportRows(false);$("#pdf").onclick=()=>exportRows(true);
     window.addEventListener("pagehide",()=>disconnect(""));
   });
 })();

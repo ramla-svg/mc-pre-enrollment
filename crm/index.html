@@ -13,8 +13,8 @@
   <div class="card">
     <div class="seal">MC</div>
     <h1>Staff — Pre-Enrollment CRM</h1>
-    <p>Use your staff account. Editing requests Google access to all your spreadsheets. This CRM writes only to CRM History in the tracker.</p>
-    <button id="connect" class="btn primary">Connect for editing</button> <button class="btn" id="reader">View only</button><p id="notice" role="alert"></p>
+    <p>Sign in with the Gmail account authorized by the registrar.</p>
+    <button class="btn primary" id="connect">Sign in with Google</button><p id="notice" role="alert"></p>
   </div>
 </div>
 
@@ -32,7 +32,7 @@
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h10"/><path d="M18 7h2"/><circle cx="16" cy="7" r="2"/><path d="M4 17h4"/><path d="M12 17h8"/><circle cx="10" cy="17" r="2"/></svg>
           <span>Settings</span>
         </button>
-      </nav>
+      <button class="nav-item" id="manage" data-view="staff" hidden>Staff Management</button></nav>
       <div class="sidebar-footer">
         <div class="user">
           <span class="avatar">SM</span>
@@ -115,13 +115,18 @@
           </div>
         </div>
       </section>
-    </main>
+    <section class="view" id="view-staff" hidden>
+<div class="page-head"><h1>Staff Management</h1><p id="owner"></p></div>
+<div class="table-card" style="padding:18px;overflow:auto">
+<form id="grant" class="toolbar"><input id="gmail" aria-label="Staff Gmail" type="email" class="sel" required placeholder="Staff Gmail address"><select class="sel" id="role" aria-label="Role"><option>Viewer</option><option>Registrar</option></select><button class="btn primary">Add staff</button></form>
+<p>Registrars can update applications and export reports. Viewers see applications without mobile numbers or staff notes.</p>
+<table><thead><tr><th>Gmail</th><th>Role</th><th>Last login · PHT</th><th>Access</th></tr></thead><tbody id="accounts"></tbody></table><p role="alert" id="staffMsg"></p></div></section></main>
   </div>
 </div>
 
 <div id="detailPanel"><div class="drawer"><div id="detail"></div></div></div>
 <section id="print"></section><div id="toast" class="toast"></div>
-<script src="config.js?v=staff3"></script>
-<script src="crm.js?v=staff3"></script>
+<script src="config.js?v=roles4"></script>
+<script src="crm.js?v=roles4"></script>
 </body></html>
 
