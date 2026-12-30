@@ -18,11 +18,11 @@ function sheet_(){ return ss_.getSheetByName("Website Pre-enrollment") || ss_.ge
 function verifyToken(idToken){
   if(!idToken) return null;
   try{
-    const r = UrlFetchApp.fetch("https://oauth2.googleapis.com/tokeninfo?id_token=" + encodeURIComponent(idToken));
-    const p = JSON.parse(r.getContentText());
-    if(p.aud !== CLIENT_ID) return null;
-    if(!p.email) return null;
-    return p.email; // verified staff email
+    const payload = Utilities.parseJwt(idToken);
+    if(!payload) return null;
+    if(payload.aud !== CLIENT_ID) return null;
+    if(!payload.email) return null;
+    return payload.email;
   }catch(e){ return null; }
 }
 
