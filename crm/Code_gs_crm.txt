@@ -13,7 +13,7 @@ const CLIENT_ID = "790531737479-aphv7dj4q6d46bs4ri41qlg0cfms1iej.apps.googleuser
 const HEADERS = ["ID","First Name","Last Name","Mobile","Applicant Type","Program","Status","Date Submitted","Notes","Updated At","Updated By"];
 
 function ss_(){ return SpreadsheetApp.openById(SHEET_ID); }
-function sheet_(){ return ss_.getSheetByName("Website Pre-Enrollment") || ss_.getSheets()[0]; }
+function sheet_(){ return ss_.getSheetByName("Website Pre-enrollment") || ss_.getSheetByName("Website Pre-Enrollment") || ss_.getSheets()[0]; }
 
 function verifyToken(idToken){
   if(!idToken) return null;
@@ -35,10 +35,27 @@ function doGet(e){
     if(values.length < 2) return json_({rows:[]});
     const head = values[0].map(h=>String(h).trim());
     const rows = [];
+    // Map form columns -> CRM expected fields
+    const col = {};
+    head.forEach((h,idx)=>{ col[h] = idx; });
+    const get = (row, ...names) => {
+      for(const n of names){ if(col[n] !== undefined && row[col[n]] !== undefined && row[col[n]] !== "") return row[col[n]]; }
+      return "";
+    };
     for(let i=1;i<values.length;i++){
       const r = values[i]; if(!r || r.every(v=>v===""||v==null)) continue;
       const o = {};
-      head.forEach((h,idx)=>{ o[h] = r[idx]; });
+      o.id = get(r,"Reference","ID","Applicant ID") || ("MC-" + (1000 + i));
+      o.first = get(r,"First Name");
+      o.last = get(r,"Last Name");
+      o.mobile = get(r,"Mobile Number","Mobile","Contact Number");
+      o.type = get(r,"Applicant Type");
+      o.program = get(r,"Preferred Program","Program","Program Applied");
+      o.status = "New";
+      o.date = get(r,"Timestamp","Date Submitted","Date");
+      o.notes = get(r,"Consent to be contacted","Notes","Remarks");
+      o.updatedAt = "";
+      o.updatedBy = "";
       rows.push(o);
     }
     return json_({rows:rows, email:email});
@@ -53,17 +70,20 @@ function doPost(e){
     const sh = sheet_();
     const values = sh.getDataRange().getValues();
     const head = values[0].map(h=>String(h).trim());
-    const idx = head.indexOf("ID");
-    const statusIdx = head.indexOf("Status");
-    const notesIdx = head.indexOf("Notes");
-    const updatedIdx = head.indexOf("Updated At");
-    const byIdx = head.indexOf("Updated By");
+    const col = {};
+    head.forEach((h,idx)=>{ col[h] = idx; });
+    const idx = col["Reference"] !== undefined ? col["Reference"] : col["ID"];
+    const statusIdx = col["Status"];
+    const notesIdx = col["Notes"];
+    const updatedIdx = col["Updated At"];
+    const byIdx = col["Updated By"];
+    if(idx === undefined) return json_({error:"no ID column"});
     for(let i=1;i<values.length;i++){
       if(String(values[i][idx]) === String(data.id)){
-        if(statusIdx>-1) sh.getRange(i+1, statusIdx+1).setValue(data.status);
-        if(notesIdx>-1) sh.getRange(i+1, notesIdx+1).setValue(data.notes||"");
-        if(updatedIdx>-1) sh.getRange(i+1, updatedIdx+1).setValue(new Date());
-        if(byIdx>-1) sh.getRange(i+1, byIdx+1).setValue(email);
+        if(statusIdx !== undefined) sh.getRange(i+1, statusIdx+1).setValue(data.status||"New");
+        if(notesIdx !== undefined) sh.getRange(i+1, notesIdx+1).setValue(data.notes||"");
+        if(updatedIdx !== undefined) sh.getRange(i+1, updatedIdx+1).setValue(new Date());
+        if(byIdx !== undefined) sh.getRange(i+1, byIdx+1).setValue(email);
         break;
       }
     }
