@@ -5,14 +5,16 @@
 <title>Staff CRM — Masbate Colleges Pre-Enrollment</title>
 <link rel="stylesheet" href="crm.css?v=12">
 <script src="https://accounts.google.com/gsi/client" async defer></script>
-<style>[hidden]{display:none!important}</style></head><body>
+<style>[hidden]{display:none!important}#notice{padding-top:12px}#detail textarea{width:100%;min-height:96px}#detail h3,.uinfo{overflow-wrap:anywhere}#detail .sel{width:100%;margin:8px 0}.toolbar,.top-actions{flex-wrap:wrap}#miniAnalytics button{cursor:pointer}.drawer{overflow:auto}#print{display:none}
+@media print{body>*:not(#print){display:none!important}body,html{overflow:visible!important;height:auto!important}#print{display:block!important}#print table{width:100%;min-width:0;border-collapse:collapse}#print td,#print th{padding:5px;white-space:normal;overflow-wrap:anywhere;font-size:9pt}#print tr{break-inside:avoid}@page{size:A4 landscape;margin:12mm}}
+</style></head><body>
 
 <div id="login" hidden>
   <div class="card">
     <div class="seal">MC</div>
     <h1>Staff — Pre-Enrollment CRM</h1>
-    <p>Read-only access. Use an account with access to the enrollment tracker. Google requests read access to all your spreadsheets. This page requests only the website enrollment tab.</p>
-    <button id="connect" class="btn primary">Connect Google Sheets</button><p id="notice" role="alert"></p>
+    <p>Use your staff account. Editing requests Google access to all your spreadsheets. This CRM writes only to CRM History in the tracker.</p>
+    <button id="connect" class="btn primary">Connect for editing</button> <button class="btn" id="reader">View only</button><p id="notice" role="alert"></p>
   </div>
 </div>
 
@@ -35,7 +37,7 @@
         <div class="user">
           <span class="avatar">SM</span>
           <div class="uinfo"><strong>Staff Member</strong><small>Enrollment staff</small></div>
-          <span class="chev">▾</span>
+          
         </div>
       </div>
     </aside>
@@ -54,7 +56,7 @@
 
       <!-- Dashboard = the applications list -->
       <section class="view" id="view-dashboard">
-        <div class="page-head"><h1>Dashboard</h1><p>Live Google Sheet · Read only · The tracker has no status column.</p></div>
+        <div class="page-head"><h1>Dashboard</h1><p><span id="sync"></span></p></div>
         <div id="miniAnalytics" style="display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px"></div>
         <div class="table-card">
           <div class="toolbar">
@@ -62,13 +64,13 @@
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
               <input id="search" placeholder="Search applications…">
             </div>
-            <select hidden class="sel" id="filterStatus">
+            <select class="sel" id="filterStatus">
               <option value="">All statuses</option>
               <option>New</option><option>Under Review</option><option>Approved</option><option>Denied</option><option>Enrolled</option><option>Archived</option>
             </select>
             <select class="sel" id="filterProgram"><option value="">All programs</option></select>
-            <div class="spacer"></div>
-            <button hidden class="btn" id="exportBtn" type="button">
+            <div class="spacer"></div><button class="btn" id="pdf">Print / PDF</button>
+            <button class="btn" id="exportBtn" type="button">
               <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 15V3"/><path d="M8 7l4-4 4 4"/><path d="M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
               Export CSV
             </button>
@@ -94,7 +96,7 @@
                 <option value="8">8</option><option value="10">10</option><option value="25">25</option><option value="50">50</option>
               </select>
             </label>
-            <label hidden class="set-row"><span>Default status filter</span>
+            <label class="set-row"><span>Default status filter</span>
               <select class="sel" id="setDefaultStatus">
                 <option value="">All</option><option>New</option><option>Under Review</option><option>Approved</option><option>Denied</option><option>Enrolled</option><option>Archived</option>
               </select>
@@ -102,7 +104,7 @@
             <div class="set-actions">
               <button class="btn primary" id="settingsSave" type="button">Save settings</button>
             </div>
-            <p class="set-note" style="margin:14px 0 0">Settings are saved in this browser. Applications are read-only.</p>
+            <p class="set-note" style="margin:14px 0 0">Settings are saved in this browser. Statuses and notes sync through CRM History.</p>
             <div class="set-row-save">
               <span class="txt">Apply your page size <b>now</b></span>
               <button class="btn primary" id="settingsSaveInline" type="button">Save</button>
@@ -118,8 +120,8 @@
 </div>
 
 <div id="detailPanel"><div class="drawer"><div id="detail"></div></div></div>
-<div id="toast" class="toast"></div>
-<script src="config.js?v=live2"></script>
-<script src="crm.js?v=live2"></script>
+<section id="print"></section><div id="toast" class="toast"></div>
+<script src="config.js?v=staff3"></script>
+<script src="crm.js?v=staff3"></script>
 </body></html>
 
