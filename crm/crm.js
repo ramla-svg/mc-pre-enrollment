@@ -40,7 +40,7 @@
 
   function renderMiniAnalytics(){
     const total=rows.length;
-    $("#miniAnalytics").textContent="Total applications · "+total;
+    $("#miniAnalytics").innerHTML=["",...states].map(s=>'<button class="btn" data-filter="'+s+'">'+(s||"Total")+' · '+(s?rows.filter(r=>r.status===s).length:total)+'</button>').join("");
   }
 
   function renderTable(){
@@ -64,7 +64,7 @@
     if(currentView==="dashboard") renderTable();
   }
   function openDetail(r){
-    current=r;
+    if(busy)return; current=r;
     $("#detail").innerHTML =
       "<h3>"+esc(r.id)+" \u2014 "+esc(r.first)+" "+esc(r.last)+"</h3>"+
       "<p class='sub'>"+esc(r.program)+" \u00b7 "+esc(r.type)+"</p>"+
@@ -73,7 +73,11 @@
       "<div class='row'><span class='k'>Applicant type</span>"+esc(r.type)+"</div>"+
       "<div class='row'><span class='k'>Mobile</span>"+esc(r.mobile)+"</div>"+
       "<div class='row'><span class='k'>Date submitted</span>"+esc(r.date)+"</div>"+
-      "<div class='actions'>"+
+      '<label>Status<select class="sel" id="statusEdit" '+(edit?'':'disabled')+'>'+states.map(s=>'<option '+(s===r.status?'selected':'')+'>'+s+'</option>').join('')+'</select></label>'+
+      '<label>Staff notes<textarea maxlength="3000" id="notes" '+(edit?'':'readonly')+'>'+esc(r.notes)+'</textarea></label>'+
+      '<p>'+esc(r.by)+' '+esc(r.updated)+'</p><p role="alert" id="saveInfo"></p>'+
+      "<div class='actions'>"+(edit?"<button class='btn primary' id='save' data-act='save'>Save changes</button>":"")+
+
         "<button class='btn' data-act='close'>Close</button>"+
       "</div>";
     $("#detailPanel").classList.add("show");
@@ -85,8 +89,8 @@
     document.querySelectorAll(".view").forEach(s=>{ s.hidden = (s.id!=="view-"+v); });
     const names={dashboard:"Dashboard",settings:"Settings"};
     const cr=$("#crumbs"); if(cr) cr.innerHTML="Masbate Colleges <b>/</b> "+names[v];
-    renderActive();
     if(v==="dashboard") page=1;
+    renderActive();
   }
   function fillPrograms(){
     const sel=$("#filterProgram");
@@ -103,108 +107,166 @@
     $("#filterProgram").addEventListener("change",()=>{ page=1; renderTable(); });
     $("#rows").addEventListener("click",e=>{ const tr=e.target.closest("tr[data-id]"); if(tr){ const r=rows.find(x=>x.id===tr.dataset.id); if(r) openDetail(r);} });
     $("#detail").addEventListener("click",e=>{ const b=e.target.closest("button[data-act]"); if(!b) return;
-      if(b.dataset.act==="close") closeDetail();
+      if(b.dataset.act==="save")return save(); if(!busy && b.dataset.act==="close") closeDetail();
     });
-    $("#detailPanel").addEventListener("click",e=>{ if(e.target.id==="detailPanel") closeDetail(); });
+    $("#detailPanel").addEventListener("click",e=>{ if(!busy && e.target.id==="detailPanel") closeDetail(); });
     $("#settingsSave").addEventListener("click",()=>{
       PAGE_SIZE = parseInt($("#setPageSize").value,10)||8;
       localStorage.setItem("crm_pageSize", String(PAGE_SIZE));
-      localStorage.setItem("crm_defaultStatus", $("#setDefaultStatus").value);
+      $("#filterStatus").value=$("#setDefaultStatus").value; localStorage.setItem("crm_defaultStatus", $("#setDefaultStatus").value);
       if(currentView==="dashboard") page=1;
       toast("Settings saved.");
     });
     if($("#settingsSaveInline")) $("#settingsSaveInline").addEventListener("click",()=>{
       PAGE_SIZE = parseInt($("#setPageSize").value,10)||8;
       localStorage.setItem("crm_pageSize", String(PAGE_SIZE));
-      localStorage.setItem("crm_defaultStatus", $("#setDefaultStatus").value);
+      $("#filterStatus").value=$("#setDefaultStatus").value; localStorage.setItem("crm_defaultStatus", $("#setDefaultStatus").value);
       if(currentView==="dashboard") page=1;
       toast("Settings saved.");
     });
     if($("#settingsSaveBar")) $("#settingsSaveBar").addEventListener("click",()=>{
       PAGE_SIZE = parseInt($("#setPageSize").value,10)||8;
       localStorage.setItem("crm_pageSize", String(PAGE_SIZE));
-      localStorage.setItem("crm_defaultStatus", $("#setDefaultStatus").value);
+      $("#filterStatus").value=$("#setDefaultStatus").value; localStorage.setItem("crm_defaultStatus", $("#setDefaultStatus").value);
       if(currentView==="dashboard") page=1;
       toast("Settings saved.");
     });
     $("#refreshBtn").addEventListener("click",loadData);
   }
-  const scope="https://www.googleapis.com/auth/spreadsheets.readonly";
-  let generation=0, timer;
-  function disconnect(message){
-    generation++;
-    clearTimeout(timer);
-    token=""; rows=[]; closeDetail();
-    $("#detail").textContent=""; $("#rows").textContent="";
-    $("#filterProgram").options.length=1; $("#search").value="";
-    $("#app").hidden=true; $("#login").hidden=false;
-    $("#notice").textContent=message; $("#connect").disabled=false;
-    $("#refreshBtn").disabled=false;
+  const states=["New","Under Review","Approved","Denied","Enrolled","Archived"];
+  const base="https://sheets.googleapis.com/v4/spreadsheets/"+cfg.SHEET_ID;
+  const historyName="CRM History", fields=["Reference","Status","Notes","Updated At","Updated By","Change ID"];
+  const range=name=>encodeURIComponent("'"+name+"'!A:F");
+  const ph=new Intl.DateTimeFormat("en-PH",{timeZone:"Asia/Manila",dateStyle:"medium",timeStyle:"short"});
+  const date=v=>v&&!isNaN(Date.parse(v))?ph.format(new Date(v)):String(v||"");
+  let edit=false,email="",session=0,busy=false,timer;
+  function disconnect(msg){
+    session++;clearTimeout(timer);busy=false;token=email="";rows=[];closeDetail();
+    for(const s of ["#rows","#detail","#print","#miniAnalytics",".avatar",".uinfo strong",".uinfo small"])$(s).textContent="";
+    $("#filterProgram").options.length=1;$("#search").value="";
+    $("#app").hidden=true;$("#login").hidden=false;$("#notice").textContent=msg;
+    $("#connect").disabled=$("#reader").disabled=$("#refreshBtn").disabled=false;
+  }
+  async function request(path,body){
+    const seq=session;
+    let res,data;
+    try{
+      res=await fetch(path==="profile"?"https://openidconnect.googleapis.com/v1/userinfo":base+path,{
+        headers:{Authorization:"Bearer "+token,...(body?{"Content-Type":"application/json"}:{})},
+        method:body?"POST":"GET",body:body?JSON.stringify(body):undefined,cache:"no-store",signal:AbortSignal.timeout(20000)});
+      data=await res.json();
+    }catch{throw Error("Google did not respond. Refresh to check the latest data.")}
+    if(seq!==session)throw Error("Session ended.");
+    if(!res.ok||data.error)throw Error(res.status===403?"Check spreadsheet permissions and Google Sheets API access.":"Google request failed ("+res.status+"). Reconnect.");
+    return data;
+  }
+  async function history(){
+    const meta=await request("?fields=sheets(properties(title))");
+    if(!meta.sheets.some(s=>s.properties.title===historyName))return null;
+    const [header,...events]=(await request("/values/"+range(historyName))).values||[];
+    if(!header||fields.some((f,i)=>header[i]!==f))throw Error("CRM History headers differ. Check the tracker.");
+    const latest=new Map();
+    for(const event of events){
+      if(!event.some(Boolean))continue;
+      if(!event[0]||!states.includes(event[1]))throw Error("Invalid reference or status in CRM History.");
+      latest.set(event[0],event);
+    }
+    return latest;
+  }
+  function apply(r,event=[]){
+    return {...r,status:event[1]||"New",notes:event[2]||"",updated:date(event[3]),by:event[4]||"",version:JSON.stringify(event)};
+  }
+  function synced(){
+    $("#sync").textContent=(edit?"Staff mode":"View only")+" · Synced "+date(new Date().toISOString())+" PHT · Refresh for updates";
   }
   async function loadData(){
-    const seq=++generation;
-    $("#refreshBtn").disabled=true;
-    $("#notice").textContent="Reading tracker…";
+    if(busy||current)return;
+    const seq=session;busy=true;$("#refreshBtn").disabled=true;
     try{
-      const range=encodeURIComponent("'Website Pre-enrollment'!A:I");
-      const res=await fetch("https://sheets.googleapis.com/v4/spreadsheets/"+cfg.SHEET_ID+"/values/"+range,{
-        headers:{Authorization:"Bearer "+token},cache:"no-store",signal:AbortSignal.timeout(15000)
-      });
-      if(seq!==generation)return;
-      if(!res.ok){
-        const problem=await res.json().catch(()=>({}));
-        if(seq!==generation)return;
-        const reason=problem?.error?.details?.find(d=>d.reason)?.reason;
-        if(reason==="SERVICE_DISABLED")return disconnect("Enable the Google Sheets API in the CRM OAuth project, then reconnect.");
-        if(res.status===401)return disconnect("Session expired. Reconnect.");
-        return disconnect("Google Sheets returned "+res.status+". Check tracker access, Google consent and Sheets API enablement.");
-      }
-      const data=await res.json();
-      if(seq!==generation)return;
-      const [head,...body]=data.values||[];
+      const [source,events]=await Promise.all([request("/values/"+encodeURIComponent("'Website Pre-enrollment'!A:I")),history()]);
+      if(seq!==session)return;
+      const [head,...body]=source.values||[];
       const names=["Reference","First Name","Last Name","Mobile Number","Applicant Type","Preferred Program","Timestamp"];
-      if(!head||names.some(n=>!head.includes(n)))return disconnect("Tracker headers missing. Check the website tab.");
+      if(!head||names.some(n=>!head.includes(n)))throw Error("Tracker headers missing.");
       const indexes=names.map(n=>head.indexOf(n));
-      rows=body.filter(r=>r.some(Boolean)).map(r=>{
-        const [id,first,last,mobile,type,program,date]=indexes.map(i=>String(r[i]??""));
-        if(!id)throw Error("reference");
-        return {id,first,last,mobile,type,program,date,status:"Unrecorded"};
+      const next=body.filter(r=>r.some(Boolean)).map(r=>{
+        const [id,first,last,mobile,type,program,time]=indexes.map(i=>String(r[i]??""));
+        return apply({id,first,last,mobile,type,program,date:date(time)},events?.get(id));
       });
-      if(new Set(rows.map(r=>r.id)).size!==rows.length)throw Error("reference");
-      closeDetail(); $("#filterProgram").options.length=1; fillPrograms();
-      page=1; setView("dashboard"); $("#login").hidden=true; $("#app").hidden=false;
-      $("#refreshBtn").disabled=false;
-      toast("Tracker loaded · "+rows.length+" records");
-    }catch(e){
-      if(seq===generation)disconnect(e.message==="reference"?"Missing or duplicate reference. Check the tracker.":e.name==="TimeoutError"?"Sheets timed out. Reconnect.":"Could not load tracker. Reconnect.");
+      if(next.some(r=>!r.id)||new Set(next.map(r=>r.id)).size!==next.length)throw Error("Missing or duplicate reference.");
+      rows=next;const old=$("#filterProgram").value;$("#filterProgram").options.length=1;fillPrograms();
+      $("#filterProgram").value=rows.some(r=>r.program===old)?old:"";
+      setView("dashboard");synced();$("#login").hidden=true;$("#app").hidden=false;
+    }catch(e){if(seq===session)disconnect(e.message)}
+    finally{if(seq===session){busy=false;$("#refreshBtn").disabled=false}}
+  }
+  async function save(){
+    if(!edit||busy||!current)return;
+    const seq=session,r=current,status=$("#statusEdit").value,notes=$("#notes").value;
+    if(!states.includes(status)||notes.length>3000)return;
+    if(status===r.status&&notes===r.notes){$("#saveInfo").textContent="No changes.";return}
+    busy=true;$("#save").disabled=true;$("#saveInfo").textContent="Checking tracker…";
+    try{
+      const events=await history();
+      if(seq!==session)return;
+      if(JSON.stringify(events?.get(r.id)||[])!==r.version)throw Error("Another change was recorded. Close and refresh before editing.");
+      const event=[r.id,status,notes,new Date().toISOString(),email,crypto.randomUUID()];
+      if(!events){
+        const sheetId=crypto.getRandomValues(new Uint32Array(1))[0]>>>1;
+        await request(":batchUpdate",{requests:[
+          {addSheet:{properties:{sheetId,title:historyName,gridProperties:{frozenRowCount:1,columnCount:6}}}},
+          {updateCells:{start:{sheetId,rowIndex:0,columnIndex:0},rows:[fields,event].map(row=>({values:row.map(stringValue=>({userEnteredValue:{stringValue}}))})),fields:"userEnteredValue"}}
+        ]});
+      }else await request("/values/"+range(historyName)+":append?valueInputOption=RAW&insertDataOption=INSERT_ROWS",{values:[event]});
+      if(seq!==session)return;
+      const check=(await history())?.get(r.id);
+      if(seq!==session)return;
+      if(!check||event.some((v,i)=>check[i]!==v))throw Error("Latest change differs. Close and refresh.");
+      Object.assign(r,apply(r,check));closeDetail();renderTable();toast("Saved and verified in Google Sheets.");
+    }catch(e){if(seq===session)$("#saveInfo").textContent="Save unconfirmed. "+e.message}
+    finally{if(seq===session){busy=false;if($("#save"))$("#save").disabled=false}}
+  }
+  function report(pdf){
+    const data=[["Reference","Applicant","Program","Type","Mobile","Submitted (PHT)","Status"],...filtered().map(r=>[r.id,r.first+" "+r.last,r.program,r.type,r.mobile,r.date,r.status])];
+    if(pdf){
+      $("#print").innerHTML="<h2>Masbate Colleges · Pre-enrollment</h2><p>"+(data.length-1)+" applications · "+date(new Date().toISOString())+" PHT</p><table>"+data.map((row,i)=>"<tr>"+row.map(v=>i?"<td>"+esc(v)+"</td>":"<th>"+esc(v)+"</th>").join("")+"</tr>").join("")+"</table>";
+      window.print();return;
     }
+    const field=v=>'"'+(/^\s*[=+@-]|^[\t\r\n]/.test(v)?"'":"")+String(v).replaceAll('"','""')+'"';
+    const a=document.createElement("a");a.href=URL.createObjectURL(new Blob(["\uFEFF"+data.map(row=>row.map(field).join(",")).join("\r\n")],{type:"text/csv;charset=utf-8"}));
+    a.download="MC-Pre-Enrollment.csv";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+  }
+  function connect(write){
+    const seq=++session;edit=write;
+    $("#connect").disabled=$("#reader").disabled=true;$("#notice").textContent="Waiting for Google…";
+    timer=setTimeout(()=>disconnect("Sign-in timed out."),120000);
+    try{
+      const scope="https://www.googleapis.com/auth/spreadsheets"+(edit?"":".readonly");
+      google.accounts.oauth2.initTokenClient({client_id:cfg.CLIENT_ID,scope:"openid email profile "+scope,include_granted_scopes:false,
+        error_callback:()=>{if(seq===session)disconnect("Sign-in closed or blocked.")},
+        callback:async r=>{
+          if(seq!==session)return;
+          clearTimeout(timer);
+          if(!r.access_token||r.error||!google.accounts.oauth2.hasGrantedAllScopes(r,scope))return disconnect("Access declined. Try View only.");
+          token=r.access_token;timer=setTimeout(()=>disconnect("Session expired. Reconnect."),Math.max(1,(Number(r.expires_in)||3600)-30)*1000);
+          try{
+            const user=await request("profile");if(seq!==session)return;
+            if(!user.email||!user.email_verified)throw Error("Allow access to your verified Google email.");
+            email=user.email;$(".uinfo strong").textContent=user.name||email;$(".uinfo small").textContent=email;
+            $(".avatar").textContent=(user.name||email).split(/\s+/).slice(0,2).map(n=>n[0]).join("").toUpperCase();
+            $("#notice").textContent="Reading tracker…";await loadData();
+          }catch(e){if(seq===session)disconnect(e.message)}
+        }}).requestAccessToken();
+    }catch{disconnect("Google sign-in unavailable. Try again.")}
   }
   document.addEventListener("DOMContentLoaded",()=>{
-    bind();disconnect("");
-    PAGE_SIZE=Number(localStorage.getItem("crm_pageSize"))||8;
+    bind();disconnect("");PAGE_SIZE=Number(localStorage.getItem("crm_pageSize"))||8;
     $("#setPageSize").value=String(PAGE_SIZE);
-    $("#filterStatus").value=$("#setDefaultStatus").value="";
+    $("#filterStatus").value=$("#setDefaultStatus").value=localStorage.getItem("crm_defaultStatus")||"";
+    $("#connect").onclick=()=>connect(true);$("#reader").onclick=()=>connect(false);
     $("#disconnect").onclick=()=>disconnect("Disconnected.");
-    $("#connect").onclick=()=>{
-      const seq=++generation;
-      $("#connect").disabled=true;
-      $("#notice").textContent="Waiting for Google…";
-      timer=setTimeout(()=>disconnect("Sign-in timed out. Try again."),120000);
-      try{
-        google.accounts.oauth2.initTokenClient({
-          client_id:cfg.CLIENT_ID,scope,include_granted_scopes:false,
-          error_callback:()=>{if(seq===generation)disconnect("Google sign-in closed or blocked.");},
-          callback:r=>{
-            if(seq!==generation)return;
-            clearTimeout(timer);
-            if(!r.access_token||r.error)return disconnect("Google access declined or unavailable.");
-            token=r.access_token;
-            timer=setTimeout(()=>disconnect("Session expired. Reconnect."),Math.max(1,(Number(r.expires_in)||3600)-30)*1000);
-            loadData();
-          }
-        }).requestAccessToken();
-      }catch{disconnect("Google sign-in unavailable. Check connection and try again.");}
-    };
+    $("#miniAnalytics").onclick=e=>{const b=e.target.closest("[data-filter]");if(b){$("#filterStatus").value=b.dataset.filter;page=1;renderTable()}};
+    $("#exportBtn").onclick=()=>report(false);$("#pdf").onclick=()=>report(true);
     window.addEventListener("pagehide",()=>disconnect(""));
   });
 })();
