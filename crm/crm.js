@@ -193,7 +193,7 @@
   function renderGoogleButton(){
     const tryRender=n=>{ if(window.google&&google.accounts&&google.accounts.id){
         google.accounts.id.initialize({client_id:cfg.CLIENT_ID,callback:handleCred});
-        google.accounts.id.renderButton("#googleBtn",{theme:"outline",size:"large",text:"signin_with",shape:"pill",locale:"en"});
+        google.accounts.id.renderButton(document.querySelector("#googleBtn"),{theme:"outline",size:"large",text:"signin_with",shape:"pill",locale:"en"});
       } else if(n<20){ setTimeout(()=>tryRender(n+1),200); } };
     tryRender(0);
   }
