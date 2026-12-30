@@ -17,8 +17,15 @@ function sheet_(){ return ss_.getSheetByName("Website Pre-enrollment") || ss_.ge
 
 function verifyToken(idToken){
   if(!idToken) return null;
+  let token = String(idToken);
+  // Frontend sends the token URL-encoded in the GET query (encodeURIComponent turns
+  // every JWT "." into %2E). Apps Script does not always re-decode e.parameter, so
+  // parse the raw form first, then the URL-decoded form.
+  if(/%2E|%2F|%3D|%2B|%25/.test(token)){
+    try{ token = decodeURIComponent(token); }catch(e){}
+  }
   try{
-    const payload = Utilities.parseJwt(idToken);
+    const payload = Utilities.parseJwt(token);
     if(!payload) return null;
     if(payload.aud !== CLIENT_ID) return null;
     if(!payload.email) return null;
