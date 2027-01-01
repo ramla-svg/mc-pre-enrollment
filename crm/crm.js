@@ -116,21 +116,21 @@
         list.innerHTML=table("Approved applications",["Applicant","Requested program","Action"],
           queue.map((r,i)=>match(r)?'<tr><td>'+name(r)+'</td><td>'+esc(r.program)+'</td><td><button class="btn" data-review="'+i+'">Review</button></td></tr>':"").join(""),
           input.value?"No matches.":"New approvals will appear here after refresh.")+
-          table("Linked SIS students",["Student","School ID","Program","Year","Approved class schedule"],
+          table("Linked SIS students",["Student","Application key / ID","Program","Year","Approved class schedule"],
           linked.filter(match).map(r=>'<tr><td>'+name(r)+'</td><td>'+esc(r.school)+'</td><td>'+esc(r.program)+'</td><td>'+esc(r.year)+'</td><td>'+(r.archived?"Archived":r.schedule.map(esc).join("<br>")||"No approved classes")+'</td></tr>').join(""),
           input.value?"No matches.":"No linked students yet.");
         list.querySelectorAll("[data-review]").forEach(b=>b.onclick=()=>review(queue[b.dataset.review]));
       }
       function review(r){
-        list.innerHTML='<form style="padding:20px"><h3>'+esc(r.name)+'</h3><p>'+esc(r.id)+' · Requested '+esc(r.program)+'</p><div class="toolbar" style="padding-inline:0"><label>School ID <input class="sel" autocomplete="off" name="school" required maxlength="24"></label><label>Program <select class="sel" name="code" required><option value="">Choose program</option>'+programs.map(p=>'<option value="'+esc(p.code)+'">'+esc(p.code)+' · '+esc(p.title)+'</option>').join("")+'</select></label><label>Year <input class="sel" type="number" name="year" min="1" max="8" required></label></div><p>Check the official roster first. Creating a student leaves application status, enrollment and payments unchanged.</p><div class="toolbar"><button class="btn primary" '+(programs.length?"":"disabled")+'>Create SIS student</button><button type="button" class="btn">Cancel</button></div></form>';
+        list.innerHTML='<form style="padding:20px"><h3>'+esc(r.name)+'</h3><p>'+esc(r.id)+' · Requested '+esc(r.program)+'</p><div class="toolbar" style="padding-inline:0"><label>Program <select class="sel" name="code" required><option value="">Choose program</option>'+programs.map(p=>'<option value="'+esc(p.code)+'">'+esc(p.code)+' · '+esc(p.title)+'</option>').join("")+'</select></label><label>Year <input class="sel" type="number" name="year" min="1" max="8" required></label></div><p>Check the official roster first. Creating a student leaves application status, enrollment and payments unchanged.</p><div class="toolbar"><button class="btn primary" '+(programs.length?"":"disabled")+'>Prepare application</button><button type="button" class="btn">Cancel</button></div></form>';
         const form=list.querySelector("form");
         if(!programs.length)form.append("Add an active degree program in the SIS catalog first.");
         form.querySelector('[type="button"]').onclick=render;
         form.onsubmit=e=>{
           e.preventDefault();
           const fields=Object.fromEntries(new FormData(form));
-          fields.school=fields.school.trim().toUpperCase();
-          if(confirm("Create SIS student "+r.name+" · "+fields.school+" · "+fields.code+" · Year "+fields.year+"?"))
+          
+          if(confirm("Prepare application "+r.name+" · "+r.id+" · "+fields.code+" · Year "+fields.year+"?"))
             admissions({...r,...fields,action:"create"});
         };
       }
